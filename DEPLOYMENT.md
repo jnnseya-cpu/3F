@@ -1,5 +1,18 @@
 # Production Readiness & Deployment — Le Congo D'Abord
 
+## Bot wall + shared-store rate limiting (2026-12-01)
+- **Shared-store rate limiting** (`lib/rateLimit.ts` → `rateLimitShared`): cross-instance
+  limits via a Firestore atomic transaction (collection `rate_limits`, denied to clients
+  by the catch-all rule; Admin SDK bypasses). Falls back to the in-memory limiter when no
+  service account is set, and **fails open onto that local cap** if the store errors, so a
+  Firestore outage can't hard-down the API. All 15 rate-limited API routes migrated.
+- **Cloudflare Turnstile** (`lib/turnstile.ts` + `components/TurnstileWidget.tsx`, layered
+  into the human-gate via `humanGuardAsync`): **off until keys are set** — then verification
+  is **mandatory and fail-closed** (invalid/missing token → 403; verify endpoint unreachable →
+  fail-closed). Server-authoritative; the widget is UX only. Wired into register, login,
+  checkout, agents/chat, growth/generate. CSP updated for `challenges.cloudflare.com`.
+  Set `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` to activate.
+
 ## Automated issue/bug detection + security (2026-12-01)
 - **CI (.github/workflows/ci.yml)** on every push/PR: `npm ci` → typecheck → lint →
   production build (hard gate — regressions can't merge) + a self-contained secret
@@ -115,12 +128,12 @@ firebase deploy --only firestore:rules,storage    # deploy the locked rules WITH
 
 - **Everything wired & tested at the build level.** All routes render; all Firebase/AI/payment features are code-complete and **degrade safely** without keys (ledger `configured:false`, webhook fail-closed `503`, blog views `count:null`) — no crashes, no fabricated numbers.
 - **End-to-end / at-rest encryption:** field-level AES-256-GCM (`lib/crypto.ts`) + HTTPS + locked rules + `firebase-admin` server-only writes. This is strong, standard encryption. Note: "E2E" in the strict sense (only endpoints ever hold plaintext, server never can) is **not** what a party OS with server-side AI/search needs, and claiming it would be misleading — what's implemented is encryption-in-transit + field encryption-at-rest + least-privilege access, which is the correct model here.
-- **"Hacker-impenetrable": not a claim any honest engineer can make.** No system is impenetrable. What exists: the Sentinel human-gate (bot/injection/PoW), per-IP rate limiting, fail-closed webhooks, idempotent + atomic money ops, deny-all rules, no secrets in the bundle. **Recommended before launch:** connect a real WAF/CAPTCHA (Cloudflare Turnstile), Sentry for monitoring, and move rate-limiting to a shared store (the current limiter is per-instance in-memory — weak across serverless).
+- **"Hacker-impenetrable": not a claim any honest engineer can make.** No system is impenetrable. What exists: the Sentinel human-gate (bot/injection/PoW), **Cloudflare Turnstile support** (code-complete, fail-closed once keys are set), **shared-store (Firestore) rate limiting** across instances, fail-closed webhooks, idempotent + atomic money ops, deny-all rules, no secrets in the bundle. **Remaining before launch:** set the Turnstile keys to activate the bot wall, and add Sentry for monitoring.
 - **Dummy data: removed.** `lib/mockData.ts` is **deleted**. The six demo dashboards (`/dashboard`, `/dashboard/provincial`, `/dashboard/local`, `/ethics`, `/infrastructure`, `/policy`) now render an honest **pre-launch empty state** (`components/PreLaunchState.tsx`) — no fabricated members, numbers or activity — while keeping their real features (the AI agent panels, the report/generate forms, and real geographic data on the provincial view). The main dashboard reuses the **real** `PublicLedger` (real aggregates or honest pre-launch state). Fabricated named individuals are gone; `/candidates` keeps clearly-illustrative "Profil exemple" profiles solely to demonstrate the scoring mechanism (not real people). Verified: no dummy strings in the rendered HTML of any of the six pages.
 
 ## Honest go / no-go
 - **GO now:** deterministic build, App Hosting config, locked security model, real member auth, PWA + install prompt, ≥90 SEO blog, honest data on public/trust pages.
 - **BLOCKED on YOU (external accounts — no code can substitute):** Firebase service account (unblocks persistence, auth lookup, the ledger, and the rules seal), a mobile-money gateway (to actually charge), an SMS/OTP provider (secure re-auth), and the founder's real photo/bio.
-- **RECOMMENDED before public launch:** Cloud Scheduler for crons, Sentry, Turnstile, shared-store rate limiting, and wiring the demo dashboards to real data (or empty states).
+- **RECOMMENDED before public launch:** Cloud Scheduler for crons, Sentry, **Turnstile keys** (bot wall is wired, keys activate it), and wiring the demo dashboards to real data (or empty states). *(Shared-store rate limiting is now implemented.)*
 
 **Bottom line:** the platform is a *responsibly stabilised, deployable, production-grade codebase*. It is **not yet a live production service**, and cannot be until the external accounts above are connected — which only you can do. No false readiness.

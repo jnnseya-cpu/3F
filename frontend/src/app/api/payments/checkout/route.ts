@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { rateLimit, clientIp } from '@/lib/rateLimit';
-import { humanGuard } from '@/lib/guard';
+import { rateLimitShared, clientIp } from '@/lib/rateLimit';
+import { humanGuardAsync } from '@/lib/guard';
 import { getPlan } from '@/lib/plans';
 
 /**
@@ -22,11 +22,11 @@ import { getPlan } from '@/lib/plans';
 
 export async function POST(req: NextRequest) {
   try {
-    if (!rateLimit(`checkout:${clientIp(req.headers)}`, 5, 60_000)) {
+    if (!(await rateLimitShared(`checkout:${clientIp(req.headers)}`, 5, 60_000))) {
       return NextResponse.json({ error: 'Trop de requêtes' }, { status: 429 });
     }
     const body = await req.json();
-    const guard = humanGuard(req, body);
+    const guard = await humanGuardAsync(req, body);
     if (guard) return guard;
     const { plan = 'annual', memberId, phone } = body;
 

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { rateLimit, clientIp } from '@/lib/rateLimit';
-import { humanGuard } from '@/lib/guard';
+import { rateLimitShared, clientIp } from '@/lib/rateLimit';
+import { humanGuardAsync } from '@/lib/guard';
 import { debit, refund, ACU_COSTS } from '@/lib/acu';
 import { activeBriefGuidance } from '@/lib/trend/sdk';
 import { verifyMemberToken } from '@/lib/memberAuth';
@@ -80,12 +80,12 @@ async function generate(prompt: string, systemSuffix = ''): Promise<{ text: stri
 
 export async function POST(req: NextRequest) {
   try {
-    if (!rateLimit(`growth:${clientIp(req.headers)}`, 10, 60_000)) {
+    if (!(await rateLimitShared(`growth:${clientIp(req.headers)}`, 10, 60_000))) {
       return NextResponse.json({ error: 'Trop de requêtes — réessayez dans une minute' }, { status: 429 });
     }
 
     const body = await req.json();
-    const guard = humanGuard(req, body);
+    const guard = await humanGuardAsync(req, body);
     if (guard) return guard;
     const { toolId, inputs, memberId, memberToken } = body;
     const promptBuilder = TOOL_PROMPTS[toolId];

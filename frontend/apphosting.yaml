@@ -81,3 +81,11 @@ env:
   #   secret: NEWSLETTER_FROM
   # - variable: NEWSLETTER_SECRET
   #   secret: NEWSLETTER_SECRET
+
+  # --- Bot wall: Cloudflare Turnstile (optional) ---
+  # The site key is public (BUILD + RUNTIME); the secret key is server-only.
+  # - variable: NEXT_PUBLIC_TURNSTILE_SITE_KEY
+  #   secret: NEXT_PUBLIC_TURNSTILE_SITE_KEY
+  #   availability: [BUILD, RUNTIME]
+  # - variable: TURNSTILE_SECRET_KEY
+  #   secret: TURNSTILE_SECRET_KEY

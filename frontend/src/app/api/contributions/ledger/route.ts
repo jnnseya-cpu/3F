@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { rateLimit, clientIp } from '@/lib/rateLimit';
+import { rateLimitShared, clientIp } from '@/lib/rateLimit';
 import { adminDb } from '@/lib/firebaseAdmin';
 
 /**
@@ -23,7 +23,7 @@ export const dynamic = 'force-dynamic';
 const CAP = 5000; // safety cap on docs scanned per request
 
 export async function GET(req: NextRequest) {
-  if (!rateLimit(`ledger:${clientIp(req.headers)}`, 30, 60_000)) {
+  if (!(await rateLimitShared(`ledger:${clientIp(req.headers)}`, 30, 60_000))) {
     return NextResponse.json({ error: 'Trop de requêtes' }, { status: 429 });
   }
 

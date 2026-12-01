@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { rateLimit, clientIp } from '@/lib/rateLimit';
+import { rateLimitShared, clientIp } from '@/lib/rateLimit';
 import { isAdmin } from '@/lib/trend/admin';
 import { effectiveBrief } from '@/lib/trend/store';
 
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(req: NextRequest) {
   if (!isAdmin(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!rateLimit(`trend-eff:${clientIp(req.headers)}`, 120, 60_000)) {
+  if (!(await rateLimitShared(`trend-eff:${clientIp(req.headers)}`, 120, 60_000))) {
     return NextResponse.json({ error: 'Trop de requêtes' }, { status: 429 });
   }
   const market = req.nextUrl.searchParams.get('market') || '';

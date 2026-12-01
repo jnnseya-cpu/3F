@@ -1,9 +1,18 @@
 /**
- * In-memory rate limiter for API routes (per serverless instance).
- * Not perfectly global across Vercel instances, but stops the common
- * launch-day abuse patterns (scripted hammering, cost blowups) with
- * zero external dependencies.
+ * Rate limiter for API routes.
+ *
+ * Two tiers:
+ *  1. `rateLimit`  — synchronous, in-memory, per serverless instance. Zero deps,
+ *     always available. Weak across instances but stops the common launch-day
+ *     abuse (scripted hammering, cost blowups).
+ *  2. `rateLimitShared` — async, SHARED across all instances via Firestore
+ *     (Admin SDK, atomic transaction). Falls back to the in-memory limiter when
+ *     no service account is configured (pre-launch / dev) OR if Firestore errors
+ *     (fail-open on the shared tier so a store outage can't take the API down —
+ *     the in-memory tier still caps abuse).
  */
+
+import { adminDb } from '@/lib/firebaseAdmin';
 
 interface Bucket {
   count: number;
@@ -42,6 +51,51 @@ export function rateLimit(key: string, limit: number, windowMs: number): boolean
   if (bucket.count >= limit) return false;
   bucket.count += 1;
   return true;
+}
+
+/**
+ * Shared, cross-instance rate limiter backed by Firestore (atomic transaction).
+ * Uses a fixed-window counter keyed by `key` + window start. Returns true if
+ * the request is allowed. Falls back to the in-memory limiter when the Admin
+ * SDK is not configured, and fails open (while still applying the in-memory
+ * cap) if Firestore throws, so the limiter can never hard-down the API.
+ *
+ * Firestore doc id must have no '/', so the raw key is sanitised.
+ */
+export async function rateLimitShared(
+  key: string,
+  limit: number,
+  windowMs: number,
+): Promise<boolean> {
+  const db = adminDb();
+  // Always apply the local cap first (cheap, and the safety net on store failure).
+  const localOk = rateLimit(key, limit, windowMs);
+  if (!db) return localOk;
+
+  const now = Date.now();
+  const windowStart = Math.floor(now / windowMs) * windowMs;
+  const docId = `${key.replace(/[/#?]/g, '_')}@${windowStart}`;
+  const ref = db.collection('rate_limits').doc(docId);
+
+  try {
+    const allowed = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const count = (snap.exists ? (snap.data()?.count as number) : 0) || 0;
+      if (count >= limit) return false;
+      tx.set(
+        ref,
+        { count: count + 1, resetAt: windowStart + windowMs },
+        { merge: true },
+      );
+      return true;
+    });
+    return allowed;
+  } catch (e) {
+    // Shared store unavailable — don't fail the request on it; the in-memory
+    // cap above still bounds abuse per instance.
+    console.error('rateLimitShared transaction failed, using local cap:', e);
+    return localOk;
+  }
 }
 
 export function clientIp(headers: Headers): string {

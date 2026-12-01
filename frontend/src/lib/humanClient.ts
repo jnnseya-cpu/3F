@@ -38,10 +38,24 @@ export async function getHumanToken(): Promise<string | null> {
   }
 }
 
-/** Wrapper: fetch with the human token header attached. */
+/**
+ * Turnstile token store. The <TurnstileWidget> sets it on solve; humanFetch
+ * attaches it. No-op when Turnstile is not configured (widget never renders,
+ * token stays null, and the server skips verification).
+ */
+let turnstileToken: string | null = null;
+export function setTurnstileToken(token: string | null): void {
+  turnstileToken = token;
+}
+export function getTurnstileToken(): string | null {
+  return turnstileToken;
+}
+
+/** Wrapper: fetch with the human token (and Turnstile token, if any) attached. */
 export async function humanFetch(url: string, init: RequestInit = {}): Promise<Response> {
   const token = await getHumanToken();
   const headers = new Headers(init.headers);
   if (token) headers.set('x-human-token', token);
+  if (turnstileToken) headers.set('cf-turnstile-response', turnstileToken);
   return fetch(url, { ...init, headers });
 }

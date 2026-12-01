@@ -25,14 +25,15 @@ const securityHeaders = [
     value: [
       "default-src 'self'",
       // Analytics: Meta Pixel (connect.facebook.net) + Google tag (googletagmanager.com)
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://connect.facebook.net https://www.googletagmanager.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://connect.facebook.net https://www.googletagmanager.com https://challenges.cloudflare.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
       "img-src 'self' data: blob: https:",
       // Analytics beacons: Meta (facebook.com) + Google (analytics/GTM)
-      "connect-src 'self' https://www.facebook.com https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com",
+      "connect-src 'self' https://www.facebook.com https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://challenges.cloudflare.com",
       "object-src 'none'",
-      "frame-src 'none'",
+      // Turnstile renders its challenge in a Cloudflare-hosted iframe
+      "frame-src https://challenges.cloudflare.com",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",

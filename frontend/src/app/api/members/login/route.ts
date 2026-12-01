@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { rateLimit, clientIp } from '@/lib/rateLimit';
-import { humanGuard } from '@/lib/guard';
+import { rateLimitShared, clientIp } from '@/lib/rateLimit';
+import { humanGuardAsync } from '@/lib/guard';
 import { issueMemberToken, enforcementOn } from '@/lib/memberAuth';
 import { adminDb } from '@/lib/firebaseAdmin';
 
@@ -84,13 +84,13 @@ function firebaseConfigured(): boolean {
 }
 
 export async function POST(req: NextRequest) {
-  if (!rateLimit(`login:${clientIp(req.headers)}`, 8, 60_000)) {
+  if (!(await rateLimitShared(`login:${clientIp(req.headers)}`, 8, 60_000))) {
     return NextResponse.json({ error: 'Trop de tentatives — réessayez dans une minute' }, { status: 429 });
   }
 
   let body: { identifier?: string } = {};
   try { body = await req.json(); } catch { /* bad body */ }
-  const guard = humanGuard(req, body);
+  const guard = await humanGuardAsync(req, body);
   if (guard) return guard;
 
   const identifier = (typeof body.identifier === 'string' ? body.identifier : '').trim();

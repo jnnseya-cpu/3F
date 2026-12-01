@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { rateLimit, clientIp } from '@/lib/rateLimit';
-import { humanGuard } from '@/lib/guard';
+import { rateLimitShared, clientIp } from '@/lib/rateLimit';
+import { humanGuardAsync } from '@/lib/guard';
 import { issueMemberToken } from '@/lib/memberAuth';
 import { adminDb } from '@/lib/firebaseAdmin';
 
@@ -47,11 +47,11 @@ function toFirestoreFields(obj: Record<string, unknown>) {
 
 export async function POST(req: NextRequest) {
   try {
-    if (!rateLimit(`register:${clientIp(req.headers)}`, 5, 60_000)) {
+    if (!(await rateLimitShared(`register:${clientIp(req.headers)}`, 5, 60_000))) {
       return NextResponse.json({ error: 'Trop de requêtes' }, { status: 429 });
     }
     const body = (await req.json()) as RegistrationBody;
-    const guard = humanGuard(req, body);
+    const guard = await humanGuardAsync(req, body);
     if (guard) return guard;
 
     // Type-guard against non-string inputs (a numeric firstName would crash .trim()).

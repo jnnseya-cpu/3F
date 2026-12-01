@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { inspect, verifyHumanToken } from '@/lib/sentinel';
 import { clientIp } from '@/lib/rateLimit';
+import { verifyTurnstile, readTurnstileToken } from '@/lib/turnstile';
 
 /**
  * humanGuard — the single gate every sensitive endpoint calls first.
@@ -28,6 +29,33 @@ export function humanGuard(req: NextRequest, body: unknown): NextResponse | null
     return NextResponse.json(
       { error: 'HUMAN_VERIFICATION_REQUIRED', reason: human.reason,
         message: "Vérification humaine requise — les instructions automatisées sont bloquées." },
+      { status: 403 },
+    );
+  }
+
+  return null;
+}
+
+/**
+ * humanGuardAsync — the full gate: the synchronous Sentinel + proof-of-humanity
+ * checks above, PLUS Cloudflare Turnstile verification when it is configured.
+ * Turnstile is skipped (request allowed through the Turnstile step) when no
+ * secret is set, so pre-launch and dev keep working on the human-gate alone.
+ * Returns a NextResponse to short-circuit on rejection, or null to proceed.
+ */
+export async function humanGuardAsync(
+  req: NextRequest,
+  body: unknown,
+): Promise<NextResponse | null> {
+  const sync = humanGuard(req, body);
+  if (sync) return sync;
+
+  const token = readTurnstileToken(req.headers, body);
+  const ts = await verifyTurnstile(token, clientIp(req.headers));
+  if (!ts.ok) {
+    return NextResponse.json(
+      { error: 'CAPTCHA_REQUIRED', reason: ts.reason,
+        message: 'Vérification anti-robot requise — veuillez réessayer.' },
       { status: 403 },
     );
   }
