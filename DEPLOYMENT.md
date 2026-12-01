@@ -1,5 +1,20 @@
 # Production Readiness & Deployment — Le Congo D'Abord
 
+## Automated issue/bug detection + security (2026-12-01)
+- **CI (.github/workflows/ci.yml)** on every push/PR: `npm ci` → typecheck → lint →
+  production build (hard gate — regressions can't merge) + a self-contained secret
+  scan + a dependency-audit report.
+- **CodeQL (.github/workflows/codeql.yml)**: static security analysis (security-extended)
+  on push + weekly.
+- **Dependabot (.github/dependabot.yml)**: automated grouped dependency-fix PRs
+  (prod/dev/actions), gated by CI.
+- **Header hardening**: added COOP/CORP, X-Permitted-Cross-Domain-Policies, DNS-prefetch
+  off, and CSP `object-src 'none'` / `frame-src 'none'` / `upgrade-insecure-requests`
+  (on top of HSTS, X-Frame DENY, nosniff, Referrer-Policy, Permissions-Policy).
+- **`/.well-known/security.txt`** (RFC 9116) for responsible disclosure.
+- **No "impenetrable" claim** — defense-in-depth + continuous detection, not a guarantee.
+
+
 ## 🔒 Stabilisation lock — 2026-11-08
 State frozen so nothing silently changes or drops:
 - **Every direct dependency pinned EXACT** (no `^`) in `package.json`, matching the

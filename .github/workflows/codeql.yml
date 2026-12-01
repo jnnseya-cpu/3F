@@ -1,0 +1,29 @@
+name: CodeQL
+
+# Automated static security analysis (SAST) — scans JS/TS for injection, XSS,
+# path traversal, SSRF, auth issues, etc. Runs on push and weekly. Results appear
+# in the repo's Security → Code scanning tab.
+on:
+  push:
+    branches: ['**']
+  schedule:
+    - cron: '0 6 * * 1' # Mondays 06:00 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (javascript-typescript)
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v3

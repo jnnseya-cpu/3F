@@ -14,6 +14,11 @@ const securityHeaders = [
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
   // XSS protection (legacy browsers)
   { key: 'X-XSS-Protection', value: '1; mode=block' },
+  // Cross-origin isolation / anti-leak
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+  { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
+  { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
+  { key: 'X-DNS-Prefetch-Control', value: 'off' },
   // Content Security Policy
   {
     key: 'Content-Security-Policy',
@@ -25,10 +30,13 @@ const securityHeaders = [
       "font-src 'self' https://fonts.gstatic.com",
       "img-src 'self' data: blob: https:",
       // Analytics beacons: Meta (facebook.com) + Google (analytics/GTM)
-      "connect-src 'self' https://api.anthropic.com https://www.facebook.com https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com",
+      "connect-src 'self' https://www.facebook.com https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com",
+      "object-src 'none'",
+      "frame-src 'none'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
+      "upgrade-insecure-requests",
     ].join('; '),
   },
 ];
