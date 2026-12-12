@@ -68,8 +68,13 @@ export async function rateLimitShared(
   windowMs: number,
 ): Promise<boolean> {
   const db = adminDb();
-  // Always apply the local cap first (cheap, and the safety net on store failure).
+  // Apply the local per-instance cap first (cheap, in-memory). If THIS instance
+  // alone has already seen `limit` requests this window, deny immediately —
+  // never touch Firestore. This keeps a flood from amplifying into a storm of
+  // billable Firestore transactions (the local deny is strictly safe: the
+  // global count is always ≥ this instance's count).
   const localOk = rateLimit(key, limit, windowMs);
+  if (!localOk) return false;
   if (!db) return localOk;
 
   const now = Date.now();

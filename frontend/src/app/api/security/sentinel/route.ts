@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sentinelReport, incidentLogText } from '@/lib/sentinel';
+import { requireAdmin } from '@/lib/adminAuth';
 
 /**
  * Sentinel admin endpoint.
@@ -37,12 +38,10 @@ async function aiAnalyze(log: string): Promise<string | null> {
 }
 
 export async function GET(req: NextRequest) {
-  const adminKey = process.env.SENTINEL_ADMIN_KEY;
-  if (adminKey) {
-    const auth = req.headers.get('authorization');
-    if (auth !== `Bearer ${adminKey}`) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+  // Fail-closed: the incident log (attacker IPs/payloads) and the AI-triage
+  // call (paid) are operator-only. No admin key configured ⇒ no access.
+  if (!requireAdmin(req)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const report = sentinelReport();

@@ -1,5 +1,37 @@
 # Production Readiness & Deployment — Le Congo D'Abord
 
+## Full security audit + hardening (2026-12-12)
+Deep-dive over every API route, lib, and the Firestore/Storage rules. Findings fixed:
+- **P1 — Sentinel admin endpoint was fail-OPEN.** `/api/security/sentinel` skipped
+  auth when `SENTINEL_ADMIN_KEY` was unset, leaking the incident log (attacker IPs +
+  payloads) and allowing unauthenticated paid AI triage calls. Now fail-closed via the
+  shared `requireAdmin` (401 without a valid key — verified at runtime).
+- **P1 — Stored-XSS via JSON-LD.** The three `dangerouslySetInnerHTML` JSON-LD blocks
+  used raw `JSON.stringify`, which doesn't escape `</script>`. An AI-generated blog
+  title/description could break out of the script tag. New `lib/jsonld.ts` escapes
+  `<` `>` `&` and U+2028/9 to `\uXXXX` (verified: `</script>` no longer survives).
+- **P2 — Timing-safe admin/cron auth.** Admin and cron bearer checks used `===`/`!==`.
+  Centralized in `lib/adminAuth.ts` (`requireAdmin`, `requireCron`, `bearerMatches`)
+  using SHA-256 + `timingSafeEqual`; applied to Sentinel, Trend console/API and all
+  three cron routes.
+- **P2 — Source-visible fallback secrets removed.** Sentinel's PoW secret fell back to
+  a hardcoded literal (forgeable from source); now a random per-process secret when no
+  env secret is set. Newsletter unsubscribe tokens dropped their hardcoded fallback and
+  now fail-closed + constant-time compare.
+- **P2 — Rate-limiter Firestore amplification.** `rateLimitShared` hit Firestore even on
+  requests the in-memory cap already denied; now short-circuits on the local deny, so a
+  flood can't amplify into billable Firestore transactions.
+
+**Reviewed and confirmed sound (no change needed):** deny-all Firestore/Storage rules
+with Admin-SDK bypass; atomic + idempotent ACU debit/credit/clawback (CAS + transactions);
+HMAC webhook signature (constant-time, raw-body, amount-verified grants, idempotent event
+claim); register whitelists fields (no self-activation); login withholds the spend token
+until OTP (no email-only takeover); no `eval`/`child_process`/open-redirect; token auth is
+in headers/body not cookies, so CSRF doesn't apply. **Accepted residuals (documented):**
+`/api/members/me` and `/api/acu/balance` read by an unguessable 20-char member id; the PoW
+human-gate blocks naive bots only (Turnstile is the real wall); CSP keeps `'unsafe-inline'`
+for inline analytics — a nonce-based CSP is the next step but needs browser-tested rollout.
+
 ## Bot wall + shared-store rate limiting (2026-12-01)
 - **Shared-store rate limiting** (`lib/rateLimit.ts` → `rateLimitShared`): cross-instance
   limits via a Firestore atomic transaction (collection `rate_limits`, denied to clients

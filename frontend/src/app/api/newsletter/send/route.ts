@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildNewsletterHtml } from '@/lib/newsletter';
 import { unsubscribeToken } from '@/lib/newsletterAuth';
+import { requireCron } from '@/lib/adminAuth';
 
 /**
  * Weekly newsletter — runs on a Vercel cron (see vercel.json "crons").
@@ -96,7 +97,7 @@ export async function GET(req: NextRequest) {
   if (!cronSecret) {
     return NextResponse.json({ error: 'Cron not configured' }, { status: 503 });
   }
-  if (req.headers.get('authorization') !== `Bearer ${cronSecret}`) {
+  if (!requireCron(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

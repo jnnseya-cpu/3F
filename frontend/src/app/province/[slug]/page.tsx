@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { DRC_PROVINCES } from '@/lib/provinces';
+import { jsonLd as jsonLdScript } from '@/lib/jsonld';
 import { MapPin, Users, Building2, ChevronRight, ArrowLeft, CheckCircle } from 'lucide-react';
 
 const BASE = process.env.NEXT_PUBLIC_SITE_URL || 'https://congodabord.cd';
@@ -46,7 +47,7 @@ export default function ProvincePage({ params }: { params: { slug: string } }) {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
 
       <div className="bg-drc-blue text-white py-12 px-4">
         <div className="max-w-4xl mx-auto">

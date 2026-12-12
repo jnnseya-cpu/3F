@@ -5,6 +5,7 @@ import { BLOG_POSTS, getPostBySlug } from '@/lib/blogPosts';
 import { Clock, ChevronRight, ArrowLeft, Share2 } from 'lucide-react';
 import BlogViews from '@/components/BlogViews';
 import SeoScorePanel from '@/components/SeoScorePanel';
+import { jsonLd as jsonLdScript } from '@/lib/jsonld';
 
 const BASE = process.env.NEXT_PUBLIC_SITE_URL || 'https://congodabord.cd';
 
@@ -120,7 +121,7 @@ export default function BlogPostPage({ params }: { params: { slug: string } }) {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
 
       <div className="bg-drc-blue text-white py-10 px-4">
         <div className="max-w-3xl mx-auto">

@@ -1,15 +1,14 @@
 /**
- * Trend Intelligence — admin guard (fail-closed).
+ * Trend Intelligence — admin guard (fail-closed, constant-time).
  *
  * The trend layer runs invisibly for users; its manual HTTP endpoints and console
- * are operator-only. This requires a valid admin bearer token AND the key to be
- * configured — with no key set, access is DENIED (never user-triggerable).
+ * are operator-only. Authorization is delegated to the shared, constant-time
+ * admin check: a valid admin bearer token AND the key configured — with no key
+ * set, access is DENIED (never user-triggerable).
  */
-import { NextRequest } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { requireAdmin } from '@/lib/adminAuth';
 
 export function isAdmin(req: NextRequest): boolean {
-  const key = process.env.SENTINEL_ADMIN_KEY;
-  if (!key) return false; // fail-closed: no key => no manual access
-  const auth = req.headers.get('authorization');
-  return auth === `Bearer ${key}`;
+  return requireAdmin(req);
 }

@@ -11,9 +11,16 @@
  *    the AI chain for a triage report (admin endpoint).
  */
 
-import { createHmac, createHash } from 'crypto';
+import { createHmac, createHash, randomBytes } from 'crypto';
 
-const SECRET = process.env.HUMAN_GATE_SECRET || process.env.JWT_SECRET || 'lcd-sentinel-dev-secret';
+/**
+ * Signing secret for the proof-of-humanity challenge. In production this comes
+ * from HUMAN_GATE_SECRET (or JWT_SECRET). When neither is set we generate a
+ * RANDOM per-process secret instead of a hardcoded literal — so challenge
+ * tokens can never be forged by anyone reading the source. (A process restart
+ * rotates it, which only invalidates in-flight 10-minute challenges — harmless.)
+ */
+const SECRET = process.env.HUMAN_GATE_SECRET || process.env.JWT_SECRET || randomBytes(32).toString('hex');
 const CHALLENGE_TTL_MS = 10 * 60_000;
 export const POW_DIFFICULTY = 3; // sha256 hex must start with N zeros (~4k tries, <1s in browser)
 

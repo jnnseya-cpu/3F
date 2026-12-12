@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { debit, refund, ACU_COSTS } from '@/lib/acu';
 import { briefedTopic } from '@/lib/trend/sdk';
 import { runTrendCycle } from '@/lib/trend/cycle';
+import { requireCron } from '@/lib/adminAuth';
 
 /**
  * SEO Autopilot — runs on a daily Vercel cron (see vercel.json "crons").
@@ -130,7 +131,7 @@ export async function GET(req: NextRequest) {
   if (!cronSecret) {
     return NextResponse.json({ error: 'Cron not configured' }, { status: 503 });
   }
-  if (req.headers.get('authorization') !== `Bearer ${cronSecret}`) {
+  if (!requireCron(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

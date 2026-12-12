@@ -1,6 +1,7 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import AppShell from '@/components/AppShell';
+import { jsonLd } from '@/lib/jsonld';
 import AnalyticsScripts from '@/components/AnalyticsScripts';
 
 const BASE = process.env.NEXT_PUBLIC_SITE_URL || 'https://congodabord.cd';
@@ -91,7 +92,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(ORG_JSONLD) }}
+          dangerouslySetInnerHTML={{ __html: jsonLd(ORG_JSONLD) }}
         />
       </head>
       <body className="bg-gray-50 min-h-screen">
